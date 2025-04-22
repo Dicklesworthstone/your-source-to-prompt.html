@@ -376,6 +376,8 @@
                         <button data-filter-type="rb" data-tippy-content="Select all Ruby files (.rb).">Select all Ruby files</button>
                         <button data-filter-type="php" data-tippy-content="Select all PHP files (.php).">Select all PHP files</button>
                         <button data-filter-type="rs" data-tippy-content="Select all Rust files (.rs).">Select all Rust files</button>
+                        <button data-filter-type="swift" data-tippy-content="Select all Swift files (.swift).">Select all Swift files</button>
+                        <button data-filter-type="cs" data-tippy-content="Select all C# files (.cs).">Select all C# files</button>
                     </div>
                 </div>
 
@@ -765,7 +767,7 @@
                 '.config', '.env', '.gitignore', '.sql', '.ts',
                 '.tsx', '.schema', '.mjs', '.cjs', '.jsx', '.rs',
                 '.go', '.php', '.rb', '.toml', '.prisma', '.bat', '.ps1',
-                '.svelte', '.lock'
+                '.svelte', '.lock', ".swift", ".cs"
             ];
              // Check for exact matches for files without extensions
             const exactMatches = ['Makefile', 'Dockerfile'];
@@ -1504,7 +1506,9 @@
             java: [".java"],
             rb: [".rb"],
             php: [".php"],
-            rs: [".rs"]
+            rs: [".rs"],
+            swift: [".swift"],
+            cs: [".cs"],
         };
 
         fileTypeFilterButtons.forEach(btn => {
