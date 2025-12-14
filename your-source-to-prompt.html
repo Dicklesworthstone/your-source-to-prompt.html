@@ -444,6 +444,13 @@
                     <input type="checkbox" id="minifyOutput" data-tippy-content="Check to minify JavaScript, CSS, HTML, JSON, etc. to reduce size.">
                     <label for="minifyOutput" class="font-semibold" data-tippy-content="Minification can help fit more code into smaller model contexts.">Minify Combined Output</label>
                 </div>
+                <div id="minifyOptions" class="space-y-2 hidden" data-tippy-content="Additional minification options.">
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" id="useToonForJson" data-tippy-content="Convert JSON files to TOON format for better token efficiency in LLM prompts. TOON typically uses 30-50% fewer tokens than JSON, even though the file size in bytes may be larger.">
+                        <label for="useToonForJson" class="text-sm" data-tippy-content="TOON format is optimized for LLM token efficiency (not byte size) while remaining human-readable. It may be larger in bytes but uses fewer tokens.">Use TOON format for JSON files (better for LLMs - token efficient, not byte size)</label>
+                    </div>
+                    <div id="toonNote" class="text-sm text-gray-600 italic hidden" data-tippy-content="This informational note appears when TOON is enabled.">Note: TOON format is optimized for token efficiency, not byte size. It may be larger in bytes but uses fewer LLM tokens.</div>
+                </div>
                 <div id="minifyStats" class="text-sm text-gray-700 hidden" data-tippy-content="Shows how much size and lines are saved after minification."></div>
             </div>
 
@@ -689,6 +696,8 @@
 
         const minifyOutput = document.getElementById('minifyOutput');
         const minifyStats = document.getElementById('minifyStats');
+        const minifyOptions = document.getElementById('minifyOptions');
+        const useToonForJson = document.getElementById('useToonForJson');
 
         const removeComments = document.getElementById('removeComments');
         const commentStats = document.getElementById('commentStats');
@@ -732,6 +741,15 @@
             goalOptions.classList.toggle('hidden', !includeGoal.checked);
         });
 
+        minifyOutput.addEventListener('change', () => {
+            minifyOptions.classList.toggle('hidden', !minifyOutput.checked);
+        });
+
+        const toonNote = document.getElementById('toonNote');
+        useToonForJson.addEventListener('change', () => {
+            toonNote.classList.toggle('hidden', !useToonForJson.checked);
+        });
+
         function setLoading(isLoading, message = 'Processing folder contents...') {
             loadingIndicator.classList.toggle('hidden', !isLoading);
             loadingText.textContent = message;
@@ -754,6 +772,7 @@
             clearFilterSelectionsBtn.disabled = isLoading;
             fileTypeFilterButtons.forEach(btn => btn.disabled = isLoading);
             minifyOutput.disabled = isLoading;
+            useToonForJson.disabled = isLoading;
             removeComments.disabled = isLoading;
         }
 
@@ -936,6 +955,10 @@
                 goal: {
                     enabled: includeGoal.checked,
                     text: goalText.value
+                },
+                minify: {
+                    enabled: minifyOutput.checked,
+                    useToonForJson: useToonForJson.checked
                 }
             };
             const presets = JSON.parse(localStorage.getItem('presets') || '{}');
@@ -983,6 +1006,13 @@
                 includeGoal.checked = preset.goal.enabled;
                 goalOptions.classList.toggle('hidden', !preset.goal.enabled);
                 goalText.value = preset.goal.text || '';
+            }
+            if (preset.minify) {
+                minifyOutput.checked = preset.minify.enabled;
+                minifyOptions.classList.toggle('hidden', !preset.minify.enabled);
+                if (preset.minify.useToonForJson !== undefined) {
+                    useToonForJson.checked = preset.minify.useToonForJson;
+                }
             }
             if (missing.length > 0) {
                 showPresetMessage(`Some files in this preset no longer exist: ${missing.join(', ')}`, 'error');
@@ -1172,7 +1202,38 @@
             } else if (lowerPath.endsWith('.json')) {
                 try {
                     const obj = JSON.parse(content);
-                    return JSON.stringify(obj);
+                    // Use TOON format if enabled, otherwise use standard JSON minification
+                    if (useToonForJson && useToonForJson.checked) {
+                        console.log('TOON enabled for JSON file:', path);
+                        // Dynamically import TOON library with fallback CDNs
+                        const cdnUrls = [
+                            'https://cdn.jsdelivr.net/npm/@toon-format/toon@2.1.0/+esm',
+                            'https://esm.sh/@toon-format/toon@2.1.0',
+                            'https://unpkg.com/@toon-format/toon@2.1.0?module'
+                        ];
+                        
+                        for (const url of cdnUrls) {
+                            try {
+                                console.log('Attempting to load TOON from:', url);
+                                const { encode } = await import(url);
+                                const toonResult = encode(obj);
+                                console.log('TOON conversion successful. Original size:', JSON.stringify(obj).length, 'TOON size:', toonResult.length);
+                                return toonResult;
+                            } catch (importError) {
+                                console.warn('Failed to load from', url, ':', importError.message);
+                                // Try next CDN
+                                continue;
+                            }
+                        }
+                        // If all CDNs fail, fall back to JSON minification
+                        const errorMsg = 'Failed to load TOON library from all CDNs, falling back to JSON minification';
+                        console.warn(errorMsg);
+                        showGlobalMessage('Warning: TOON library failed to load. Using standard JSON minification instead.', 'error');
+                        return JSON.stringify(obj);
+                    } else {
+                        console.log('TOON disabled, using standard JSON minification for:', path);
+                        return JSON.stringify(obj);
+                    }
                 } catch {
                     return content;
                 }
